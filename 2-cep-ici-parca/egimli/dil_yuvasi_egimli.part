@@ -1,0 +1,47 @@
+partdown 3
+part "Dil yuvası iç parçası" {
+  material "PETG"
+  color "#e4ded0"
+  made by print(walls: 4, infill: 100, layer: 0.15 mm, supports: false)
+  or made by print(walls: 4, infill: 60), material "TPU"
+  or made by print(process: "SLS"), material "PA12"
+
+  param pocket_l = 42 mm in 38..46 mm "Ahşap cebin boyu"
+  param pocket_w = 19 mm in 17..22 mm "Ahşap cebin eni"
+  param pocket_d = 12.48 mm in 9..16 mm "Ahşap cebin derinliği"
+  param gap = 0.1 mm in 0..0.4 mm "Her yandaki boşluk"
+  param sunk = 0.03 mm in 0..1 mm "Yüzeyden içeride kalma payı"
+  param room_l = 34.4 mm in 28..36 mm "İç boy"
+  param room_w = 15 mm in 13..17 mm "İç en"
+  param room_d = 6 mm in 3..9 mm "Dil ucunun girdiği derinlik"
+  param tip_w = 1.7 mm in 1..4 mm "Dilin düz tepesi"
+  param latch_run = 13.3 mm in 8..18 mm "Dilin eğimli kısmı"
+  param latch_out = 10.2 mm in 8..14 mm "Dilin çıkıntısı"
+  param wall_ear = 0.5 mm in 0.45..1.2 mm "Kulak tarafındaki duvar"
+  // Seen from the door: +Y up, the plate's ear at -X, the rim at +Z.
+  let out_l = pocket_l - 2 * gap
+  let out_w = pocket_w - 2 * gap
+  let tall = pocket_d - sunk
+  let left = -out_w / 2 + wall_ear
+  let right = left + room_w
+
+  // Fills the pocket, with the round ends that the router left.
+  sketch body_plan on xy { outline = slot(from: [0, -(out_l - out_w) / 2], to: [0, (out_l - out_w) / 2], width: out_w) }
+  body = extrude(body_plan, tall)
+  // Clears dirt in the pocket's corner and the squashed first layer.
+  foot = chamfer(edges(body.bottom, body.sides), 0.6 mm)
+
+  // The room that the latch enters, closed on all four sides.
+  // why: the pocket starts about where the latch rests on the metal plate, so the wall on the ear side is only one line thick.
+  sketch room_plan on body.top { room = polygon([[left, -room_l / 2], [right, -room_l / 2], [right, room_l / 2], [left, room_l / 2]], corner: [5.7 mm, 2 mm, 2 mm, 5.7 mm]) }
+  room = cut(room_plan, depth: room_d)
+
+  // Fills the room behind the latch with a slope that runs along the latch's own slope.
+  // why: the latch lands on this surface instead of snapping out to its full length, so there is less free travel to make a noise.
+  // rough: the door gap has not been measured; at 6 mm a 10.2 mm latch lands on it only if the gap is under about 2.7 mm.
+  sketch slope_plan on xz { fill = polygon([[left + tip_w, tall - room_d - 0.5 mm], [right + 0.3 mm, tall - room_d - 0.5 mm], [right + 0.3 mm, tall], [left + tip_w + room_d * latch_run / latch_out, tall], [left + tip_w, tall - room_d]]) }
+  slope = extrude(slope_plan, room_l, both: true)
+
+  // why: standing on its floor, it needs no supports.
+  frame print_bed = place(body.bottom, at: [0, 0])
+}

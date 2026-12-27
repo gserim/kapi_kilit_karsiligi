@@ -1,0 +1,51 @@
+partdown 3
+part "Düz plaka" {
+  material "PETG"
+  color "#d98a4e"
+  made by print(walls: 4, infill: 100, layer: 0.15 mm, supports: false)
+  or made by print(process: "SLS"), material "PA12"
+
+  param plate_t = 2.4 mm in 2..3 mm "Plaka kalınlığı"
+  param leaf_t = 0.8 mm in 0.8..1.2 mm "Yay kalınlığı"
+  param play = 0.25 mm in 0.15..0.4 mm "Yan boşluk"
+  // The same axes as the cup, as the plate sits in it with the door open.
+  let rim = 12.45 mm
+  let left = -8.9 mm + play
+  let right = 6.1 mm - play
+  let end = 16.9 mm
+  let below = rim - plate_t
+  // One leaf: from its root beside the middle to its tip, which rests on the tip of the lower spring.
+  // why: plate leaves and lower spring share the travel, so each bends only half as far.
+  let root_y = 1.5 mm
+  let tip_y = 14.8 mm
+  let root_z = below - 0.3 mm - leaf_t / 2
+  let floor_z = 1.2 mm + leaf_t / 2
+  // Half of the height between the two roots, less the round tip where it sits in the groove.
+  let drop = (root_z - floor_z - (leaf_t - 0.23 mm)) / 2
+
+  // The plate, seen from the side: flat on top, level with the rim from end to end.
+  // why: this outline is printed flat on the bed, so the leaves bend along the layers and not across them.
+  // why: the one sloped corner lets the plate tilt in under the lip.
+  sketch side_plan on yz(left) {
+    block = polygon([[-end, rim - 1.4 mm], [-end + 1.3 mm, rim], [end, rim], [end, below], [-end + 0.9 mm, below], [-end, below - 0.8 mm]])
+    up = rect(4 mm, plate_t, center: [17 mm, rim - plate_t / 2])
+    low = polygon([[-16.5 mm, rim - 1.3 mm], [-19 mm, rim - 1.3 mm], [-19 mm, rim - 3.6 mm], [-17 mm, rim - 3.6 mm], [-16.5 mm, below]])
+    root = rect(2 * root_y, 0.8 mm + leaf_t, center: [0, below + 0.5 mm - (0.8 mm + leaf_t) / 2])
+    leaf = stroke([[-tip_y, root_z - drop], [-root_y, root_z], [root_y, root_z], [tip_y, root_z - drop]], width: leaf_t)
+    tips = circle(d: leaf_t, center: [tip_y, root_z - drop]) + circle(d: leaf_t, center: [-tip_y, root_z - drop])
+    outline = block + up + low + root + leaf + tips
+  }
+  plate = extrude(side_plan, right - left)
+
+  // Rounds the corners to the hollow, and shapes the two tongues that hold and guide the plate.
+  sketch plan on xy {
+    room = path([right, -end], line([right, end]), line([-6.25 mm, end]), arc([left, 10.5 mm], radius: 9.73 mm, way: ccw), line([left, -10.5 mm]), arc([-6.25 mm, -end], radius: 9.73 mm, way: ccw), line([right, -end]))
+    tongues = polygon([[-3.25 mm, -19 mm], [3.25 mm, -19 mm], [5.35 mm, -end], [5.35 mm, end], [3.25 mm, 19 mm], [-3.25 mm, 19 mm]])
+    outline = room + tongues
+  }
+  trim = cut(plan, outside: true)
+
+  // why: on its side, no supports are needed and the leaves come out strong.
+  frame print_bed = place(plate.end, at: [0, 0])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

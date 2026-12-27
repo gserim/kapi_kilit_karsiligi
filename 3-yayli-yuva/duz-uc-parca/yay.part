@@ -1,0 +1,40 @@
+partdown 3
+part "Alt yay" {
+  material "PETG"
+  color "#4f8a8b"
+  made by print(walls: 4, infill: 100, layer: 0.15 mm, supports: false)
+  or made by print(process: "SLS"), material "PA12"
+
+  param leaf_t = 0.8 mm in 0.8..1.2 mm "Yay kalınlığı"
+  param rise = 3.6 mm in 2..4 mm "Uçların yüksekliği"
+  param play = 0.25 mm in 0.15..0.4 mm "Yan boşluk"
+  // The same axes as the cup: it stands with its middle on the floor and its tips up.
+  let base = 1.2 mm
+  let left = -8.9 mm + play
+  let right = 6.1 mm - play
+  let end = 16.9 mm
+  let root_y = 1.5 mm
+  let tip_y = 14.8 mm
+  let mid = base + leaf_t / 2
+
+  // The spring, seen from the side.
+  // why: printed flat on the bed, so it bends along the layers and not across them.
+  sketch side_plan on yz(left) {
+    leaf = stroke([[-tip_y, mid + rise], [-root_y, mid], [root_y, mid], [tip_y, mid + rise]], width: leaf_t)
+    tips = circle(d: 1.5 mm, center: [tip_y, mid + rise - 0.1 mm]) + circle(d: 1.5 mm, center: [-tip_y, mid + rise - 0.1 mm])
+    foot = rect(2 * root_y, leaf_t, center: [0, mid])
+    // The groove that keeps the plate's tip in place while both tips turn.
+    grooves = circle(d: leaf_t + 0.1 mm, center: [tip_y, mid + rise + leaf_t - 0.2 mm]) + circle(d: leaf_t + 0.1 mm, center: [-tip_y, mid + rise + leaf_t - 0.2 mm])
+    room_r = stroke([[tip_y, mid + rise + leaf_t - 0.2 mm], [tip_y - 3 mm, mid + rise + leaf_t - 0.2 mm + 3 mm * rise / (tip_y - root_y)]], width: leaf_t + 0.1 mm)
+    room_l = stroke([[-tip_y, mid + rise + leaf_t - 0.2 mm], [-tip_y + 3 mm, mid + rise + leaf_t - 0.2 mm + 3 mm * rise / (tip_y - root_y)]], width: leaf_t + 0.1 mm)
+    outline = leaf + tips + foot - grooves - room_r - room_l
+  }
+  spring = extrude(side_plan, right - left)
+
+  // Rounds the corners to the hollow.
+  sketch plan on xy { room = path([right, -end], line([right, end]), line([-6.25 mm, end]), arc([left, 10.5 mm], radius: 9.73 mm, way: ccw), line([left, -10.5 mm]), arc([-6.25 mm, -end], radius: 9.73 mm, way: ccw), line([right, -end])) }
+  trim = cut(plan, outside: true)
+
+  frame print_bed = place(spring.end, at: [0, 0])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
